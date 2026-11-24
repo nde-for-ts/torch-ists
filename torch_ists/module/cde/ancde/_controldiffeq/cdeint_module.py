@@ -12,8 +12,8 @@ class VectorField(torch.nn.Module):
         self.func = func
 
     def __call__(self, t, z):
-        control_gradient = self.dX_dt(t).float()
         vector_field = self.func(z)
+        control_gradient = self.dX_dt(t).to(vector_field)
         return (vector_field @ control_gradient.unsqueeze(-1)).squeeze(-1)
 
 
@@ -66,16 +66,15 @@ class AttentiveVectorField(torch.nn.Module):
 
     def __call__(self, t, z):
         y_vec = self.func_g(z)
-        control_gradient = self.dX_dt(t).float()
+        control_gradient = self.dX_dt(t)
 
         attn_idx = self._resolve_index(float(t.item()), int(self.attention.shape[0]))
         a_t = self.attention[attn_idx]
         if not self.timewise:
             a_t = a_t.squeeze()
 
-        x_t = self.dX_dt(t)
         d_y_dt_1 = torch.mul(control_gradient, a_t)
-        d_y_dt_2_0 = torch.mul(torch.mul(a_t, (1 - a_t)), x_t).to(z.device)
+        d_y_dt_2_0 = torch.mul(torch.mul(a_t, (1 - a_t)), control_gradient).to(z.device)
 
         if self.timewise:
             d_y_dt_2 = torch.mul(d_y_dt_2_0, self.h_prime)
@@ -87,7 +86,7 @@ class AttentiveVectorField(torch.nn.Module):
                 h_prime_t = torch.zeros_like(d_y_dt_2_0)
             d_y_dt_2 = torch.mul(d_y_dt_2_0, h_prime_t)
 
-        d_y_dt = (d_y_dt_1 + d_y_dt_2).float()
+        d_y_dt = (d_y_dt_1 + d_y_dt_2).to(y_vec)
         return (y_vec @ d_y_dt.unsqueeze(-1)).squeeze(-1)
 
 
