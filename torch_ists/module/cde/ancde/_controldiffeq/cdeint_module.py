@@ -166,6 +166,14 @@ def ancde_bottom(dX_dt, z0, func, t, file=None, adjoint=True, **kwargs):
 
 
 def ancde(dX_dt, attention, z0, X_s, func_g, h_prime, t, timewise, adjoint=True, **kwargs):
+    use_default_adjoint_params = adjoint and kwargs.get("adjoint_params") is None
+    if use_default_adjoint_params:
+        # Treat the attention trajectory and its derivative input as separate
+        # arguments. In timewise mode the trajectory already depends on h_prime.
+        attention = attention.view_as(attention)
+        if isinstance(h_prime, torch.Tensor):
+            h_prime = h_prime.view_as(h_prime)
+
     _ = dX_dt(torch.zeros(1, dtype=z0.dtype, device=z0.device))
     odeint = torchdiffeq.odeint_adjoint if adjoint else torchdiffeq.odeint
     vector_field = AttentiveVectorField(
@@ -177,4 +185,10 @@ def ancde(dX_dt, attention, z0, X_s, func_g, h_prime, t, timewise, adjoint=True,
         attention=attention,
         time_max=float(t[-1].item()),
     )
+    if use_default_adjoint_params:
+        extra_params = (attention, h_prime)
+        kwargs["adjoint_params"] = (
+            *vector_field.parameters(),
+            *(param for param in extra_params if isinstance(param, torch.Tensor) and param.requires_grad),
+        )
     return odeint(func=vector_field, y0=z0, t=t, **kwargs)
