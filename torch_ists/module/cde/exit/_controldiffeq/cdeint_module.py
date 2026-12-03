@@ -53,7 +53,7 @@ class VectorField_Idea4(torch.nn.Module):
             raise ValueError("func must be a torch.nn.Module.")
 
         self.dX_dt = dX_dt
-        self.func = func
+        self.func_f, self.func_g = func[0], func[1]
 
         
 
@@ -64,12 +64,11 @@ class VectorField_Idea4(torch.nn.Module):
         h_t,z_t = z[0],z[1] 
         # h_t :: encoder output 
         # z_t :: original z0
-        func_f , func_g  = self.func[0],self.func[1] 
         # func f : ode function   
         # control_gradient = self.dX_dt(t)
         # vector_field is of shape (..., hidden_channels, input_channels)
-        vector_field_f = func_f(t,h_t)
-        vector_field_g = func_g(z_t)
+        vector_field_f = self.func_f(t, h_t)
+        vector_field_g = self.func_g(z_t)
         
         # out = torch.mul(vector_field_f,vector_field_g)
         out = torch.mul(vector_field_f,vector_field_g.unsqueeze(1))
